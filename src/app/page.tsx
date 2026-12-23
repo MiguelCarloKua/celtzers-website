@@ -1,48 +1,56 @@
 import Link from "next/link";
+import CaseTitle from "@/components/CaseTitle";
+import LinkForm from "@/components/LinkForm";
+import RecentDigests from "@/components/RecentDigests";
+import { example } from "@/lib/example";
 
 export default function Home() {
+  const rows = [
+    ["Issue", example.parts.issue[0].text],
+    ["Ruling", example.parts.ruling[0].text],
+    ["Reason", example.parts.reasons.at(-1)!.text],
+  ];
   return (
-    <main className="min-h-screen bg-[#31255e] text-white font-sans">
-      <section className="py-20 text-center">
-        {/* Intro Container */}
-        <div className="max-w-2xl mx-auto bg-[#3f3175] p-8 rounded-lg shadow-md mb-12">
-          <h2 className="text-3xl font-bold text-[#978bc4] mb-4">Welcome to Lawlite</h2>
-          <p className="text-lg">
-            Generate clean, structured case digests from Lawphil in one click. Whether you&apos;re a
-            student or lawyer, we&apos;ll help you summarize key legal decisions with confidence.
-          </p>
-          <Link
-            href="/generator"
-            className="inline-block mt-6 px-6 py-3 bg-[#978bc4] text-white font-semibold rounded-lg hover:bg-[#7d70a8] transition"
-          >
-            Go to Generator
-          </Link>
+    <>
+      <div className="bg-band text-white">
+        <div className="wrap grid items-start gap-6 pb-9 pt-7 lg:grid-cols-[1fr_1.18fr] lg:gap-18 lg:pb-16 lg:pt-18">
+          <h1 className="font-serif text-[34px] leading-[1.15] tracking-[-.015em] lg:text-[56px]">Get the issue and the ruling from a long decision</h1>
+          <div className="lg:pt-2">
+            <p className="mb-6 max-w-[52ch] text-pale lg:text-[19px]">
+              Paste a Philippine case from Lawphil. Lawlite writes a digest, and you can check each line against the decision.
+            </p>
+            <LinkForm />
+          </div>
         </div>
-
-        {/* About the Tool Container */}
-        <div className="max-w-2xl mx-auto bg-[#3f3175] p-8 rounded-lg shadow-md mb-12">
-          <h2 className="text-3xl font-bold text-[#978bc4] mb-4">About the Tool</h2>
-          <p className="text-lg">
-            Lawlite is a Case Digest Generator Tool developed by Pierre Genric Cabinbin, Jordan
-            Chester Chong, Miguel Carlo Kua, and Rommel Kendrick Salen. The group created this tool
-            as an aid for students who are interested in knowing the context of any Philippine Court
-            Case from Lawphil, a jurisprudence repository by the Arellano University School of Law
-            in the Philippines. This tool is integrated with Google&apos;s Gemini 2.5 Flash to create
-            simple yet informative case digests in a hassle-free process.
-          </p>
-        </div>
-
-        {/* Disclaimer Container */}
-        <div className="max-w-2xl mx-auto bg-[#3f3175] p-8 rounded-lg shadow-md">
-          <h2 className="text-3xl font-bold text-[#978bc4] mb-4">Disclaimer</h2>
-          <p className="text-lg">
-            This tool is intended solely for supplementary academic use and should not be relied upon
-            as the sole basis for understanding or interpreting court cases. Generated outputs may
-            contain inaccuracies or incomplete information, and users are encouraged to consult the
-            original case files and other reliable legal resources for comprehensive understanding.
-          </p>
-        </div>
-      </section>
-    </main>
+      </div>
+      <main className="wrap grid items-start gap-12 pb-12 pt-9 lg:grid-cols-[1.62fr_1fr] lg:gap-20 lg:pb-19 lg:pt-15">
+        <section aria-labelledby="finished">
+          <h2 id="finished" className="text-[19px] font-bold text-violet">
+            A finished digest
+          </h2>
+          <p className="mt-5 text-[15px] text-muted">{example.meta.number}</p>
+          <h3 className="mb-6 mt-1 font-serif text-[25px] leading-[1.28] lg:text-[31px]">
+            <CaseTitle meta={example.meta} />
+          </h3>
+          <dl className="grid gap-x-5 border-t border-line pt-5.5 sm:grid-cols-[88px_1fr] sm:gap-y-4.5">
+            {rows.map(([name, text]) => (
+              <div key={name} className="mb-4 sm:contents">
+                <dt className="font-bold">{name}</dt>
+                <dd>{text}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Link href="/digest/example" className="btn btn-main">
+              Read the full digest
+            </Link>
+            <Link href="/demo" className="btn">
+              See how it gets shorter
+            </Link>
+          </div>
+        </section>
+        <RecentDigests />
+      </main>
+    </>
   );
 }

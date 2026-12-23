@@ -1,119 +1,47 @@
-# Lawlite — CeLTZer's Case Digest Generator Tool
+# Lawlite: CeLTZer's Case Digest Generator Tool
 
-This is the source code of CeLTZer's Case Digest Generator Tool, known as **Lawlite**.
-
-Lawlite generates clean, structured case digests from **Lawphil** links in one click. It uses **Google Gemini 2.5 Flash** to summarize Philippine court decisions into the usual sections used in law school.
+Paste a Philippine Supreme Court case from **Lawphil**. Lawlite writes a digest with the issue and the ruling first, and shows you the paragraph of the decision behind each line.
 
 > **Disclaimer:** Lawlite is for supplementary academic use only. Do not rely on it as the sole basis for understanding or interpreting court cases. Outputs may contain inaccuracies. Always verify with the original case file.
 
----
+## Run it
 
-## Installation Procedures
+You need [Node.js](https://nodejs.org) 22 or newer and a [Gemini API key](https://aistudio.google.com/apikey).
 
-1) Install website and Python packages in the project folder:
 ```bash
 npm install
-# or
-npm i
-
-pip install -r requirements.txt
-```
-
-2) Start the development server:
-```bash
+cp .env.example .env   # then put your key in .env
 npm run dev
 ```
 
-3) Open the app in your browser:
-```
-http://localhost:3000
-```
+Open http://localhost:3000.
 
-4) Create a `.env` file in the project root:
-```env
-GEMINI_API_KEY="[YOUR_GEMINI_KEY_HERE]"
-```
+| Setting | What it does |
+|---|---|
+| `GEMINI_API_KEY` | Your key. Keep it out of Git. |
+| `GEMINI_MODEL` | Optional. The default is `gemini-3.5-flash-lite`. |
 
----
+Everyone who can open the site uses your key, so set a spending limit in Google before you put it online.
 
-## Pre-requisites
+## What it does
 
-The following must already be installed on your machine:
+- **Checks every line.** The AI names the paragraphs behind each line. Lawlite compares the words, finds a closer paragraph if they do not agree, and says so when nothing fits.
+- **Does not guess sections silently.** If a decision has no clear headings, it marks its best guess and asks you to confirm it.
+- **Shows real progress.** Each step ticks when the server has finished it, and you can read each part as it arrives.
+- **Keeps your digests.** They are saved in your browser, with your edits, and open right away.
+- **Exports** to Word, or copies one section.
 
-- **Python** (used to call the Gemini 2.5 Flash API)
-- **Node.js and npm** (to run the Next.js frontend)
-- **Gemini API Key** (get one at https://aistudio.google.com/apikey)
-- **Git** (optional, for cloning the repository)
-- A modern **web browser** (Chrome, Edge, or Firefox)
+## How it is built
 
----
+- `src/lib/lawphil.ts` reads a Lawphil page: names, date, division, justice, paragraphs and sections
+- `src/lib/gemini.ts` holds the prompts and the call to Gemini
+- `src/lib/sources.ts` checks lines against paragraphs, and works out ROUGE scores
+- `src/lib/pipeline.ts` runs the steps and streams them to the page
+- `src/components/` holds the screens
 
-## Features
+Next.js, React, TypeScript and Tailwind CSS. Run the tests with `npm test`.
 
-- **One-click digest generation** from a Lawphil case URL
-- **Sectioned outputs**: Facts, Issues, and Rulings
-- **Clean UI** built with Next.js and Tailwind CSS
-- **Config via `.env`** for simple setup
-- **/generator route** for the main workflow
-
----
-
-## Quick Start
-
-1) Get a valid Lawphil case link.  
-2) Go to `/generator`.  
-3) Paste the link and click **Generate**.  
-4) Review the generated Facts, Issues, and Rulings.
-
----
-
-## Project Structure (high level)
-
-```
-root/
-├─ app/                  # Next.js App Router pages (e.g., /, /generator)
-├─ components/           # UI components
-├─ styles/               # Tailwind and global styles
-├─ scripts/ or api/      # Python or server-side helpers that call Gemini (if applicable)
-├─ public/               # Static assets
-├─ requirements.txt      # Python dependencies
-├─ package.json          # Web dependencies and scripts
-└─ .env                  # GEMINI_API_KEY
-```
-
-*(Folder names may vary slightly depending on your setup.)*
-
----
-
-## Configuration
-
-Set the following environment variable in `.env`:
-- `GEMINI_API_KEY` — your Google Gemini API key
-
-If you run in production, configure your deployment platform to provide the same environment variable.
-
----
-
-## Troubleshooting
-
-- **`GEMINI_API_KEY` missing or invalid**  
-  Ensure `.env` exists at project root and the key is correct. Restart `npm run dev` after changes.
-
-- **npm errors on install**  
-  Update Node.js to the latest LTS and retry `npm install`.
-
-- **Requests timing out**  
-  Check your network connection. Some Lawphil pages may be slow to fetch.
-
----
-
-## Tech Stack
-
-- **Next.js** with the App Router
-- **Tailwind CSS**
-- **Google Gemini 2.5 Flash**
-- **TypeScript or JavaScript** (depending on your setup)
-- **Python** for Gemini calls where needed
+The original Python version, with BERTScore, is in `python/`. The website no longer uses it.
 
 ---
 

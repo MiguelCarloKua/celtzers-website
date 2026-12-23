@@ -1,42 +1,38 @@
-import { NextResponse } from 'next/server';
-import { spawn } from 'child_process';
-import { config } from 'dotenv';
+import { lawphilUrl } from "@/lib/link";
+import { makeDigest } from "@/lib/pipeline";
+import type { Mark } from "@/lib/types";
 
-config(); // Load .env
+export const runtime = "nodejs";
+export const maxDuration = 300;
 
+const MARKS = new Set(["facts", "issue", "ruling", "skip", null]);
+
+/** Sends one JSON object per line, as each step really finishes. */
 export async function POST(req: Request): Promise<Response> {
-  const body = await req.json();
-  const { url, direction } = body;
+  const body = await req.json().catch(() => null);
+  const url = typeof body?.url === "string" ? lawphilUrl(body.url) : null;
+  const marks: unknown = body?.marks;
+  if (!url || (marks !== undefined && !(Array.isArray(marks) && marks.length < 5000 && marks.every((m) => MARKS.has(m))))) {
+    return Response.json({ type: "problem", kind: "link" }, { status: 400 });
+  }
 
-  return new Promise<Response>((resolve) => {
-    const python = spawn('python', ['python/training.py', url, direction]);
-    let output = '';
-
-    python.stdout.on('data', (data) => {
-      output += data.toString();
-    });
-
-    python.stderr.on('data', (data) => {
-      console.error('Log:', data.toString());
-    });
-
-    python.on('close', () => {
-      if (!output.trim()) {
-        resolve(
-          NextResponse.json({ error: 'No output received from Python script' }, { status: 500 })
-        );
-        return;
-      }
-
-      try {
-        const parsed = JSON.parse(output);
-        resolve(NextResponse.json(parsed));
-      } catch (err) {
-        console.error('❌ Failed to parse:', err);
-        resolve(
-          NextResponse.json({ error: 'Failed to parse Python output' }, { status: 500 })
-        );
-      }
-    });
+  const stop = new AbortController();
+  req.signal.addEventListener("abort", () => stop.abort());
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      await makeDigest(
+        { url, direction: body.direction === "backward" ? "backward" : "forward", marks: marks as (Mark | null)[] | undefined },
+        (event) => {
+          if (!stop.signal.aborted) controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+        },
+        stop.signal
+      );
+      if (!stop.signal.aborted) controller.close();
+    },
+    cancel() {
+      stop.abort();
+    },
   });
+  return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no" } });
 }
