@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { LostPage } from "./art/Scenes";
 import { AlertIcon, OutIcon } from "./icons";
 import { lawphilUrl } from "@/lib/link";
 import type { ProblemKind } from "@/lib/types";
@@ -77,7 +78,8 @@ export default function Problem({ kind, url, onRetry }: { kind: ProblemKind; url
         </form>
       </section>
       <section className="rounded-[10px] bg-tint px-7.5 py-7">
-        <h2 className="text-[19px] font-bold">What you can do</h2>
+        <LostPage />
+        <h2 className="mt-6 text-[19px] font-bold">What you can do</h2>
         <ol className="mt-3.5 flex list-decimal flex-col gap-3 pl-5.5">
           {tips.map((t) => (
             <li key={t} className="pl-1">

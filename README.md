@@ -21,7 +21,7 @@ Open http://localhost:3000.
 | `GEMINI_API_KEY` | Your key. Keep it out of Git. |
 | `GEMINI_MODEL` | Optional. The default is `gemini-3.5-flash-lite`. |
 
-Everyone who can open the site uses your key, so set a spending limit in Google before you put it online.
+Everyone who can open the site uses your key, so set a spending limit in Google before you put it online. Lawlite also limits each visitor and the whole site (see `.env.example`), but it counts in memory, so a host that runs several copies counts in each one.
 
 ## What it does
 
@@ -37,7 +37,8 @@ Everyone who can open the site uses your key, so set a spending limit in Google 
 - `src/lib/gemini.ts` holds the prompts and the call to Gemini
 - `src/lib/sources.ts` checks lines against paragraphs, and works out ROUGE scores
 - `src/lib/pipeline.ts` runs the steps and streams them to the page
-- `src/components/` holds the screens
+- `src/lib/limit.ts` limits how many digests can be made
+- `src/components/` holds the screens, and `art/` the drawn people
 
 Next.js, React, TypeScript and Tailwind CSS. Run the tests with `npm test`.
 

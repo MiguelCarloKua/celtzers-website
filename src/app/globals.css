@@ -48,6 +48,21 @@
 @media (prefers-reduced-motion: no-preference) {
   @keyframes pulse-dot { from { opacity: .25 } to { opacity: 1 } }
   .dot { animation: pulse-dot .9s ease-in-out infinite alternate; }
+  .nod { animation: nod 6s ease-in-out infinite alternate; transform-origin: 0 34px; }
+  @keyframes nod { from { transform: rotate(-2deg); } to { transform: rotate(2.5deg) translateY(1px); } }
+  .blink { animation: blink 5.3s infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes blink { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(.1); } }
+  svg g:nth-of-type(even) > g > g > .blink { animation-delay: -2.1s; }
+  .words { animation: words 60s linear infinite; }
+  @keyframes words { to { stroke-dashoffset: -746px; } }
+  .search { animation: search 7s ease-in-out infinite; }
+  @keyframes search { 0%, 12%, 100% { transform: none; } 45%, 60% { transform: translate(62px, 14px); } }
+  .float { animation: float 5s ease-in-out infinite alternate; }
+  @keyframes float { to { transform: translateY(-5px); } }
+  .write { animation: write .7s ease-in-out infinite alternate; }
+  @keyframes write { from { transform: translate(-2px, 2px); } to { transform: translate(8px, -5px); } }
+  .stamp { animation: stamp .5s .9s cubic-bezier(.2, 1.6, .4, 1) backwards; transform-origin: 146px 146px; }
+  @keyframes stamp { from { opacity: 0; transform: scale(.2); } }
   .mv { transition: transform .8s cubic-bezier(.2,.7,.2,1), opacity .45s ease, font-size .8s cubic-bezier(.2,.7,.2,1), background-color .5s ease; }
 }
 .mv { transform-origin: left top; }

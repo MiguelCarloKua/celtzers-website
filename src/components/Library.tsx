@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { OpenBook } from "./art/Scenes";
 import CaseTitle from "./CaseTitle";
 import { DownloadIcon } from "./icons";
 import { caseName } from "@/lib/format";
@@ -73,9 +74,11 @@ export default function Library() {
             {digests.length ? (
               "No saved digest matches that. Try the G.R. number."
             ) : (
-              <>
-                No saved digests yet. <Link href="/" className="link">Make one from a Lawphil link</Link>.
-              </>
+              <span className="flex flex-col items-center gap-6 py-4 text-center">
+                <OpenBook />
+                <span className="font-serif text-[25px]">No saved digests yet</span>
+                <Link href="/" className="btn btn-main">Make one from a Lawphil link</Link>
+              </span>
             )}
           </p>
         )}

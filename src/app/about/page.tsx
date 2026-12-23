@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 
+import { StudyTable } from "@/components/art/Scenes";
+
 export const metadata: Metadata = { title: "About" };
 
 export default function AboutPage() {
   return (
-    <main className="wrap py-12 lg:py-18">
+    <main className="wrap grid items-center gap-x-18 gap-y-10 py-12 lg:grid-cols-[1.25fr_1fr] lg:py-18">
+      <div>
       <h1 className="font-serif text-4xl leading-tight lg:text-5xl">About Lawlite</h1>
       <div className="mt-6 flex max-w-[66ch] flex-col gap-4 text-lg">
         <p>
@@ -18,6 +21,8 @@ export default function AboutPage() {
         </p>
         <p>Please use it only as a supplement. It may generate incorrect information, so do not make it your only basis for understanding a case.</p>
       </div>
+      </div>
+      <StudyTable />
     </main>
   );
 }

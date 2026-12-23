@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AtDesk } from "./art/Scenes";
 import CaseTitle from "./CaseTitle";
 import { CheckIcon } from "./icons";
 import Problem from "./Problem";
@@ -139,6 +140,9 @@ export default function Maker({ url, direction }: { url: string; direction: Dire
                 : "You can check each line against the decision."
               : "You can start reading each part as soon as it is written."}
           </p>
+          <div className="mb-4 max-w-[330px]">
+            <AtDesk done={done ? 5 : STEPS.filter(([key]) => run.steps[key]?.done).length} />
+          </div>
           <ol>
             {STEPS.map(([key, name]) => {
               const s = run.steps[key];

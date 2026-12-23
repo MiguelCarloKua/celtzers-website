@@ -1,5 +1,6 @@
 import { ask, GeminiError } from "./gemini.ts";
 import { decodePage, readDecision, suggest } from "./lawphil.ts";
+import { readUpTo } from "./limit.ts";
 import { lawphilUrl } from "./link.ts";
 import type { Digest, DigestEvent, Direction, Line, Mark, Parts, ProblemKind } from "./types.ts";
 
@@ -35,8 +36,10 @@ async function openPage(url: string, signal: AbortSignal): Promise<string> {
     }
     if (res.status === 404 || res.status === 410) throw new Problem("link", `Lawphil answered ${res.status}`);
     if (!res.ok) throw new Problem("down", `Lawphil answered ${res.status}`);
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    if (bytes.length > MAX_BYTES) throw new Problem("link", "Page too large");
+    const bytes = await readUpTo(res, MAX_BYTES).catch((e) => {
+      throw new Problem("down", `Lawphil: ${(e as Error).name}`);
+    });
+    if (!bytes) throw new Problem("link", "Page too large");
     return decodePage(bytes);
   }
   throw new Problem("link", "Too many redirects");

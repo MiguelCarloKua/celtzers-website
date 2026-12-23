@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LongRead } from "@/components/art/Scenes";
 import CaseTitle from "@/components/CaseTitle";
 import LinkForm from "@/components/LinkForm";
 import RecentDigests from "@/components/RecentDigests";
@@ -13,7 +14,7 @@ export default function Home() {
   return (
     <>
       <div className="bg-band text-white">
-        <div className="wrap grid items-start gap-6 pb-9 pt-7 lg:grid-cols-[1fr_1.18fr] lg:gap-18 lg:pb-16 lg:pt-18">
+        <div className="wrap grid items-start gap-6 pb-9 pt-7 lg:grid-cols-[1fr_1.18fr] lg:gap-18 lg:pb-9 lg:pt-14">
           <h1 className="font-serif text-[34px] leading-[1.15] tracking-[-.015em] lg:text-[56px]">Get the issue and the ruling from a long decision</h1>
           <div className="lg:pt-2">
             <p className="mb-6 max-w-[52ch] text-pale lg:text-[19px]">
@@ -21,6 +22,9 @@ export default function Home() {
             </p>
             <LinkForm />
           </div>
+        </div>
+        <div className="wrap">
+          <LongRead />
         </div>
       </div>
       <main className="wrap grid items-start gap-12 pb-12 pt-9 lg:grid-cols-[1.62fr_1fr] lg:gap-20 lg:pb-19 lg:pt-15">

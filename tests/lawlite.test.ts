@@ -174,3 +174,24 @@ test("every failure has its own message", async () => {
   assert.equal(await kind(page(SORTED), {}, () => new Response("slow down", { status: 429 })), "busy");
   assert.equal(await kind(page(SORTED), {}, () => Response.json({})), "half");
 });
+
+test("each visitor and the whole site have a limit", async () => {
+  const { mayMake } = await import("../src/lib/limit.ts");
+  const at = 1_000_000;
+  const tries = Array.from({ length: 13 }, () => mayMake("one", at));
+  assert.equal(tries.filter(Boolean).length, 12);
+  assert.equal(mayMake("two", at), true);
+  assert.equal(mayMake("one", at + 11 * 60_000), true);
+  let made = 0;
+  for (let i = 0; i < 300; i++) if (mayMake(`v${i}`, at + 12 * 60_000)) made++;
+  assert.ok(made > 50 && made <= 120);
+});
+
+test("a page that is too large is dropped before it is all read", async () => {
+  const { readUpTo } = await import("../src/lib/limit.ts");
+  let sent = 0;
+  const endless = new ReadableStream({ pull(c) { sent += 1000; c.enqueue(new Uint8Array(1000)); } });
+  assert.equal(await readUpTo(new Response(endless), 10_000), null);
+  assert.ok(sent < 20_000);
+  assert.equal((await readUpTo(new Response("hello"), 10))!.length, 5);
+});
