@@ -4,13 +4,15 @@ import { useState } from "react";
 import { LostPage } from "./art/Scenes";
 import { AlertIcon, OutIcon } from "./icons";
 import { lawphilUrl } from "@/lib/link";
+import { howLong } from "@/lib/run";
 import type { ProblemKind } from "@/lib/types";
 
+const LOOK = ["Open the case on Lawphil and copy the address from the top of the browser.", "Check that the address ends with .html.", "Paste it into the link box and try again."];
 const TEXT: Record<ProblemKind, { head: string; body: string; tips: string[] }> = {
   link: {
     head: "There is no decision at this link",
     body: "We could not find a court decision on that page. Your link is still below, so you can fix it.",
-    tips: ["Open the case on Lawphil and copy the address from the top of the browser.", "Check that the address ends with .html.", "Paste it into the link box and try again."],
+    tips: LOOK,
   },
   down: {
     head: "Lawphil is not answering",
@@ -27,14 +29,29 @@ const TEXT: Record<ProblemKind, { head: string; body: string; tips: string[] }> 
     body: "The AI that writes the digests has reached its limit for the moment. Your link is fine.",
     tips: ["Wait a minute, then try again.", "If it keeps happening, the limit for today may be used up. Try again tomorrow.", "You can still read the digests you already saved."],
   },
+  limit: {
+    head: "You have used up your digests for now",
+    body: "Each visitor can make a set number of digests at a time, because every one of them costs the site money. Your link is fine.",
+    tips: ["Wait, then try again. The link is still here.", "You can still read and study the digests you already saved."],
+  },
+  number: {
+    head: "We could not find that case by its number",
+    body: "Lawphil has no page for that G.R. number and date where we looked, so we did not guess. The link we tried is below.",
+    tips: ["Check the number and the date of the decision.", ...LOOK.slice(0, 1), "Paste it into the link box and try again."],
+  },
+  key: {
+    head: "Google did not accept your Gemini key",
+    body: "The digest was not made, and nothing was charged by this site. Your link is fine.",
+    tips: ["Check the key in Settings, under Your own AI key.", "Check in Google AI Studio that the key still works.", "Or remove it, and Lawlite will use its own."],
+  },
   setup: {
     head: "Lawlite can’t reach its AI",
     body: "This is a problem with how the site is set up, not with your link. Trying again will not help until it is fixed.",
-    tips: ["If you run this site, check the Gemini key and model name in its settings.", "You can still read the digests you already saved."],
+    tips: ["If you run this site, check the Gemini key and model name in its settings.", "If you have your own Gemini key, you can use it instead. Add it in Settings.", "You can still read the digests you already saved."],
   },
 };
 
-export default function Problem({ kind, url, onRetry }: { kind: ProblemKind; url: string; onRetry: (url: string) => void }) {
+export default function Problem({ kind, wait, url, onRetry }: { kind: ProblemKind; wait?: number; url: string; onRetry: (url: string) => void }) {
   const [value, setValue] = useState(url);
   const [bad, setBad] = useState(false);
   const { head, body, tips } = TEXT[kind];
@@ -42,12 +59,13 @@ export default function Problem({ kind, url, onRetry }: { kind: ProblemKind; url
     <main className="wrap grid items-start gap-10 pb-18 pt-9 lg:grid-cols-[1.3fr_1fr] lg:gap-22 lg:pt-18">
       <section>
         <div role="alert">
-          <p className="flex items-center gap-2.5 font-bold text-[#9b1c31]">
+          <p className="flex items-center gap-2.5 font-bold text-bad">
             <AlertIcon />
             The digest was not made
           </p>
-          <h1 className="mb-4 mt-3.5 font-serif text-[34px] leading-[1.2] lg:text-[44px]">{head}</h1>
+          <h1 className="mb-4 mt-3.5 font-serif text-[2.125rem] leading-[1.2] lg:text-[2.75rem]">{head}</h1>
           <p className="max-w-[54ch] text-lg">{body}</p>
+          {kind === "limit" && <p className="mt-3 max-w-[54ch] text-lg font-semibold">You can make one more in {howLong(wait || 600)}.</p>}
         </div>
         <form
           noValidate
@@ -62,7 +80,7 @@ export default function Problem({ kind, url, onRetry }: { kind: ProblemKind; url
             The link you used
           </label>
           <input id="again" type="url" className="field h-[54px]" value={value} aria-invalid={bad} aria-describedby="again-hint" onChange={(e) => { setValue(e.target.value); setBad(false); }} />
-          <p id="again-hint" role="status" className="min-h-7 pt-1.5 text-base text-[#9b1c31]">
+          <p id="again-hint" role="status" className="min-h-7 pt-1.5 text-base text-bad">
             {bad && "That is not a Lawphil case page. The link should start with https://lawphil.net/"}
           </p>
           <div className="mt-2 flex flex-wrap gap-3">
@@ -71,6 +89,11 @@ export default function Problem({ kind, url, onRetry }: { kind: ProblemKind; url
               Look on Lawphil
               <OutIcon />
             </a>
+            {(kind === "key" || kind === "setup") && (
+              <Link href="/settings#key" className="btn">
+                {kind === "key" ? "Go to your key" : "Use your own key"}
+              </Link>
+            )}
             <Link href="/digests" className="btn btn-quiet">
               Your digests
             </Link>
@@ -79,7 +102,7 @@ export default function Problem({ kind, url, onRetry }: { kind: ProblemKind; url
       </section>
       <section className="rounded-[10px] bg-tint px-7.5 py-7">
         <LostPage />
-        <h2 className="mt-6 text-[19px] font-bold">What you can do</h2>
+        <h2 className="mt-6 text-[1.1875rem] font-bold">What you can do</h2>
         <ol className="mt-3.5 flex list-decimal flex-col gap-3 pl-5.5">
           {tips.map((t) => (
             <li key={t} className="pl-1">

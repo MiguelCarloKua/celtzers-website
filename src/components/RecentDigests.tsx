@@ -7,7 +7,7 @@ export default function RecentDigests() {
   const digests = useDigests();
   return (
     <section aria-labelledby="yours">
-      <h2 id="yours" className="text-[19px] font-bold text-violet">
+      <h2 id="yours" className="text-[1.1875rem] font-bold text-violet">
         Your digests
       </h2>
       {digests?.length ? (
@@ -16,7 +16,7 @@ export default function RecentDigests() {
             {digests.slice(0, 4).map((d) => (
               <li key={d.id}>
                 <Link href={`/digest/${d.id}`} className="-mx-3 block rounded-lg px-3 py-4 hover:bg-tint">
-                  <span className="block text-[15px] text-muted">{d.meta.number}</span>
+                  <span className="block text-[0.9375rem] text-muted">{d.meta.number}</span>
                   <span className="mt-0.5 block font-serif text-lg leading-snug">
                     <CaseTitle meta={d.meta} />
                   </span>

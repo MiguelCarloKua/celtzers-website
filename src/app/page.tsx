@@ -15,9 +15,9 @@ export default function Home() {
     <>
       <div className="bg-band text-white">
         <div className="wrap grid items-start gap-6 pb-9 pt-7 lg:grid-cols-[1fr_1.18fr] lg:gap-18 lg:pb-9 lg:pt-14">
-          <h1 className="font-serif text-[34px] leading-[1.15] tracking-[-.015em] lg:text-[56px]">Get the issue and the ruling from a long decision</h1>
+          <h1 className="font-serif text-[2.125rem] leading-[1.15] tracking-[-.015em] lg:text-[3.5rem]">Get the issue and the ruling from a long decision</h1>
           <div className="lg:pt-2">
-            <p className="mb-6 max-w-[52ch] text-pale lg:text-[19px]">
+            <p className="mb-6 max-w-[52ch] text-pale lg:text-[1.1875rem]">
               Paste a Philippine case from Lawphil. Lawlite writes a digest, and you can check each line against the decision.
             </p>
             <LinkForm />
@@ -29,11 +29,11 @@ export default function Home() {
       </div>
       <main className="wrap grid items-start gap-12 pb-12 pt-9 lg:grid-cols-[1.62fr_1fr] lg:gap-20 lg:pb-19 lg:pt-15">
         <section aria-labelledby="finished">
-          <h2 id="finished" className="text-[19px] font-bold text-violet">
+          <h2 id="finished" className="text-[1.1875rem] font-bold text-violet">
             A finished digest
           </h2>
-          <p className="mt-5 text-[15px] text-muted">{example.meta.number}</p>
-          <h3 className="mb-6 mt-1 font-serif text-[25px] leading-[1.28] lg:text-[31px]">
+          <p className="mt-5 text-[0.9375rem] text-muted">{example.meta.number}</p>
+          <h3 className="mb-6 mt-1 font-serif text-[1.5625rem] leading-[1.28] lg:text-[1.9375rem]">
             <CaseTitle meta={example.meta} />
           </h3>
           <dl className="grid gap-x-5 border-t border-line pt-5.5 sm:grid-cols-[88px_1fr] sm:gap-y-4.5">

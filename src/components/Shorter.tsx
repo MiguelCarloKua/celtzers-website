@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import CaseTitle from "./CaseTitle";
 import { example } from "@/lib/example";
+import { lessMotion } from "@/lib/prefs";
 
 const { issue, ruling, reasons, facts } = example.parts;
 /** name, text, place in the decision, place in the digest, size in the digest */
@@ -28,7 +29,7 @@ export default function Shorter() {
 
   const play = () => {
     clearTimeout(timer.current);
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setLong(!long);
+    if (lessMotion()) return setLong(!long);
     setLong(true);
     setBusy(true);
     timer.current = setTimeout(() => {
@@ -41,7 +42,7 @@ export default function Shorter() {
     <main className="grid bg-band lg:grid-cols-[1fr_1.25fr] lg:gap-18">
       <div className="px-5 pb-10 pt-8 text-white lg:flex lg:flex-col lg:justify-between lg:pb-14 lg:pl-[max(40px,calc(50vw-600px))] lg:pr-0 lg:pt-24">
         <div>
-          <h1 className="font-serif text-4xl leading-[1.1] tracking-[-.015em] xl:text-[60px]">A long decision, cut down to what it decided</h1>
+          <h1 className="font-serif text-4xl leading-[1.1] tracking-[-.015em] xl:text-[3.75rem]">A long decision, cut down to what it decided</h1>
           <p className="mb-7 mt-5 min-h-[60px] max-w-[40ch] text-lg text-pale">
             {long ? "The issue and the ruling are in here somewhere." : "The issue and the ruling come first. The facts are right below."}
           </p>
@@ -54,9 +55,9 @@ export default function Shorter() {
             </Link>
           </div>
         </div>
-        <p className="mt-10 max-w-[52ch] text-[15px] text-soft">The sentences come from the digest of {example.meta.number}. The grey lines stand for the rest of the decision.</p>
+        <p className="mt-10 max-w-[52ch] text-[0.9375rem] text-soft">The sentences come from the digest of {example.meta.number}. The grey lines stand for the rest of the decision.</p>
       </div>
-      <div className="overflow-hidden bg-white px-5 pt-9 lg:px-16 lg:pt-13">
+      <div className="overflow-hidden bg-paper px-5 pt-9 lg:px-16 lg:pt-13">
         <p className="text-base text-muted">
           {example.meta.number}, {example.meta.date}
         </p>
@@ -69,7 +70,7 @@ export default function Shorter() {
               <div
                 key={i}
                 aria-hidden
-                className="mv absolute left-0 h-[7px] rounded-sm bg-[#dcd6ea]"
+                className="mv absolute left-0 h-[7px] rounded-sm bg-track"
                 style={{ top: b.top, width: `${b.width}%`, opacity: long ? 1 : 0, transform: long ? "none" : "scaleX(.55)", transitionDelay: `${b.wait}ms` }}
               />
             ))}
@@ -79,7 +80,7 @@ export default function Shorter() {
                   {name}
                 </p>
                 <p className="mv font-serif leading-[1.45]" style={{ fontSize: long ? 16 : `min(${size}px, ${size === 30 ? "5.6vw" : "4.6vw"})` }}>
-                  <span className="mv box-decoration-clone py-0.5" style={{ background: long ? "#e4dff2" : "transparent" }}>
+                  <span className="mv box-decoration-clone py-0.5" style={{ background: long ? "var(--track)" : "transparent" }}>
                     {text}
                   </span>
                 </p>
