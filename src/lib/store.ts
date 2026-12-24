@@ -1,7 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import { type Backup, readDigest, readFolder, readReviewer, readStudy } from "./check.ts";
-import { type Backend, migrate, OLD_KEY, openStorage, type Records } from "./storage.ts";
+import { adopt, type Backend, migrate, OLD_KEY, openStorage, type Records } from "./storage.ts";
 import { type Digest, type Folder, PART_ORDER, type Reviewer, type StudyState } from "./types.ts";
 
 /** A case waiting to be made on the page for several cases. */
@@ -21,8 +21,8 @@ export interface Data {
   reviewers: Reviewer[];
   study: Record<string, StudyState>;
   queue: QueueItem[];
-  /** "visit" means nothing is kept once this page closes. "full" and "failed" mean the last change is not saved. */
-  trouble?: "full" | "failed" | "visit";
+  /** "slow" means the saved digests did not open in time. "visit" means nothing is kept once this page closes. "full" and "failed" mean the last change is not saved. */
+  trouble?: "full" | "failed" | "visit" | "slow";
   /** Old digests that could not be read. They are left as they were. */
   unreadable: number;
 }
@@ -66,7 +66,10 @@ async function open(): Promise<Backend> {
   const to = await openStorage();
   opened = to;
   let unreadable = 0;
-  let trouble: Data["trouble"] = to.kind === "visit" ? "visit" : undefined;
+  let trouble: Data["trouble"] = to.slow ? "slow" : to.kind === "visit" ? "visit" : undefined;
+  try {
+    await adopt(localStorage, to);
+  } catch {} // What is there stays there, and is tried again next time.
   const rows = await to.all().catch((): Records => ((trouble = "failed"), []));
   for (const [key, value] of rows) {
     const good = read(key, value);
@@ -119,7 +122,7 @@ async function flush() {
     }
     for (const [key, value] of batch) if (pending.get(key) === value) pending.delete(key);
     tabs?.postMessage(batch.map(([key]) => key));
-    if (data.trouble && data.trouble !== "visit") show({ trouble: undefined });
+    if (data.trouble === "full" || data.trouble === "failed") show({ trouble: undefined });
   }
   writing = false;
 }

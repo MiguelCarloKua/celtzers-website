@@ -9,7 +9,7 @@ import { mayMake, whatIsLeft } from "../src/lib/limit.ts";
 import { fromCitation } from "../src/lib/link.ts";
 import { digestBlocks } from "../src/lib/paper.ts";
 import { DEFAULTS, mendSettings } from "../src/lib/settings.ts";
-import { type Backend, migrate, OLD_KEY, openLocalStorage, type Records, same } from "../src/lib/storage.ts";
+import { adopt, type Backend, migrate, OLD_KEY, openLocalStorage, type Records, same } from "../src/lib/storage.ts";
 import { addDays, cardsOf, DAYS, hideNames, isDue, next, progress, quiz, recitation, sitting } from "../src/lib/study.ts";
 import { type Digest, PART_ORDER } from "../src/lib/types.ts";
 
@@ -117,6 +117,22 @@ test("localStorage saves every change or none", async () => {
   local.room = 30;
   await assert.rejects(b.put([["a", "changed"], ["b", undefined], ["c", "x".repeat(50)]]));
   assert.deepEqual(Object.fromEntries(await b.all()), { a: "one", b: "two" });
+});
+
+test("what was kept in localStorage comes back to IndexedDB, and nothing is replaced", async () => {
+  const local = new FakeStorage();
+  await openLocalStorage(local as unknown as Storage).put([["d:g-r-no-1", digest(1, { favorite: true })], ["d:g-r-no-2", digest(2)], ["s:x", { why: 1 }]]);
+  const broken = memory({ put: () => Promise.reject(new Error("full")) });
+  await assert.rejects(adopt(local as unknown as Storage, broken));
+  assert.equal(local.length, 3);
+  const to = memory();
+  to.map.set("d:g-r-no-1", digest(1)).set("s:x", { issue: 1 });
+  await adopt(local as unknown as Storage, to);
+  assert.deepEqual([...to.map.keys()], ["d:g-r-no-1", "s:x", "d:g-r-no-1-2", "d:g-r-no-2"]);
+  assert.equal((to.map.get("d:g-r-no-1") as Digest).favorite, undefined);
+  assert.deepEqual(to.map.get("d:g-r-no-1-2"), digest(1, { id: "g-r-no-1-2", favorite: true }));
+  assert.deepEqual(to.map.get("s:x"), { issue: 1, why: 1 });
+  assert.equal(local.length, 0);
 });
 
 // Files

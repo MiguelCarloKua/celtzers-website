@@ -3,6 +3,8 @@
 export type Records = [key: string, value: unknown][];
 export interface Backend {
   kind: "indexeddb" | "localstorage" | "visit";
+  /** IndexedDB did not answer in time. The reader's things may still be in it. */
+  slow?: boolean;
   all(): Promise<Records>;
   get(keys: string[]): Promise<Records>;
   /** Saves every change or none of them. `undefined` removes a record. */
@@ -11,11 +13,13 @@ export interface Backend {
 
 const wrap = <T>(r: IDBRequest<T>) => new Promise<T>((ok, no) => ((r.onsuccess = () => ok(r.result)), (r.onerror = () => no(r.error))));
 
-export async function openIndexedDb(name = "lawlite"): Promise<Backend> {
+class Slow extends Error {}
+
+export async function openIndexedDb(wait = 10_000): Promise<Backend> {
   const db = await new Promise<IDBDatabase>((ok, no) => {
-    // Some browsers never answer when site data is blocked.
-    const late = setTimeout(() => no(new Error("IndexedDB did not answer")), 4000);
-    const r = indexedDB.open(name, 1);
+    // Some browsers never answer when site data is blocked. A busy computer can also take a few seconds.
+    const late = setTimeout(() => no(new Slow()), wait);
+    const r = indexedDB.open("lawlite", 1);
     r.onupgradeneeded = () => r.result.createObjectStore("records");
     r.onsuccess = () => (clearTimeout(late), ok(r.result));
     r.onerror = () => (clearTimeout(late), no(r.error));
@@ -82,13 +86,41 @@ export const openVisit = (): Backend => ({ kind: "visit", all: async () => [], g
 export async function openStorage(): Promise<Backend> {
   try {
     return await openIndexedDb();
-  } catch {
+  } catch (e) {
+    const slow = e instanceof Slow;
     try {
-      return openLocalStorage(localStorage);
+      return { ...openLocalStorage(localStorage), slow };
     } catch {
-      return openVisit();
+      return { ...openVisit(), slow };
     }
   }
+}
+
+/**
+ * Brings back what was kept in localStorage while IndexedDB could not be used. Two different digests with one
+ * name are both kept. localStorage is cleared only after the new place reads back the same.
+ */
+export async function adopt(local: Storage, to: Backend): Promise<void> {
+  if (to.kind !== "indexeddb") return;
+  const from = openLocalStorage(local);
+  const rows = (await from.all()).filter(([, v]) => v !== undefined);
+  if (!rows.length) return;
+  const here = new Map(await to.all());
+  const changes: Records = [];
+  for (const [key, value] of rows) {
+    const old = here.get(key);
+    if (old === undefined) changes.push([key, value]);
+    else if (same(old, value)) continue;
+    else if (key.startsWith("s:")) changes.push([key, { ...(old as object), ...(value as object) }]);
+    else if (key.startsWith("d:") || key.startsWith("r:")) {
+      let n = 2;
+      while (here.has(`${key}-${n}`)) n++;
+      changes.push([`${key}-${n}`, { ...(value as object), id: `${key.slice(2)}-${n}` }]);
+    }
+  }
+  await to.put(changes);
+  const back = await to.get(changes.map(([k]) => k));
+  if (back.every(([, v], i) => same(v, changes[i][1]))) await from.put(rows.map(([k]) => [k, undefined]));
 }
 
 /** Stable text for comparing two records, whatever the order of their fields. */

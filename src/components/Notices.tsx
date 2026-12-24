@@ -7,6 +7,7 @@ import { hush, useToast } from "@/lib/toast";
 import { AlertIcon, CloseIcon } from "./icons";
 
 const TROUBLE = {
+  slow: ["Your browser is taking too long to open your saved digests.", "They are not lost. Reload the page to see them."],
   full: ["Your browser is out of space, so your last change is not saved.", "Remove some digests, or download a backup before you close this page."],
   failed: ["Your browser would not save your last change.", "Try again, or download a backup before you close this page."],
   visit: ["This browser does not let Lawlite keep anything.", "Your digests last until you close this page. Download the ones you want to keep."],
@@ -35,14 +36,20 @@ export default function Notices() {
               <p className="min-w-0 flex-1 basis-72">
                 <strong>{TROUBLE[trouble][0]}</strong> {TROUBLE[trouble][1]}
               </p>
-              {trouble !== "visit" && (
+              {(trouble === "full" || trouble === "failed") && (
                 <button type="button" className="btn" onClick={saveAgain}>
                   Save again
                 </button>
               )}
-              <Link href="/settings#data" className="btn btn-main">
-                Back up
-              </Link>
+              {trouble === "slow" ? (
+                <button type="button" className="btn btn-main" onClick={() => location.reload()}>
+                  Reload
+                </button>
+              ) : (
+                <Link href="/settings#data" className="btn btn-main">
+                  Back up
+                </Link>
+              )}
             </div>
           </div>
         )}
