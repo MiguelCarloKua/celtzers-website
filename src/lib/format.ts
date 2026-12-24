@@ -1,4 +1,4 @@
-import type { CaseMeta } from "./types";
+import type { CaseMeta } from "./types.ts";
 
 export const caseName = (m: CaseMeta) => (m.title.first && m.title.second ? `${m.title.first} v. ${m.title.second}` : m.title.first || m.number);
 export function courtLine(m: CaseMeta) {
