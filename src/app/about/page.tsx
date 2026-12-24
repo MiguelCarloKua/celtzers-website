@@ -19,6 +19,10 @@ export default function AboutPage() {
           Google&apos;s Gemini writes each digest. Lawlite then compares every line with the decision, and shows you the paragraph it came from. If it cannot find one, it
           tells you.
         </p>
+        <p>
+          There are no accounts. Your digests, notes and study progress stay in your browser, and are not kept on our server. To make a digest, Lawlite sends the text of the
+          decision to Google.
+        </p>
         <p>Please use it only as a supplement. It may generate incorrect information, so do not make it your only basis for understanding a case.</p>
       </div>
       </div>
