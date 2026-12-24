@@ -1,10 +1,11 @@
+import { findCites } from "./cites.ts";
 import { ask, GeminiError } from "./gemini.ts";
-import { decodePage, readDecision, suggest } from "./lawphil.ts";
+import { type Decision, decodePage, readDecision, readOpinions, suggest } from "./lawphil.ts";
 import { readUpTo } from "./limit.ts";
 import { lawphilUrl } from "./link.ts";
-import type { Digest, DigestEvent, Direction, Line, Mark, Parts, ProblemKind } from "./types.ts";
+import type { Cite, Digest, DigestEvent, Direction, ExtraKey, Length, Line, Mark, Opinion, Parts, ProblemKind } from "./types.ts";
 
-class Problem extends Error {
+export class Problem extends Error {
   kind: ProblemKind;
   constructor(kind: ProblemKind, message: string) {
     super(message);
@@ -57,15 +58,55 @@ export function pick(marks: (Mark | null)[], wanted: Mark[]): number[] {
 
 const plural = (n: number) => `${n} ${n === 1 ? "line" : "lines"}`;
 
-export async function makeDigest(
-  input: { url: string; direction: Direction; marks?: (Mark | null)[] },
-  send: (e: DigestEvent) => void,
-  signal: AbortSignal
-): Promise<void> {
+async function openDecision(url: string, signal: AbortSignal): Promise<Decision> {
+  const d = readDecision(await openPage(url, signal), url);
+  if (!d) throw new Problem("link", "Not a court decision");
+  return d;
+}
+
+/** Opens a decision without the AI, for reading beside a digest that was made before the whole text was kept. */
+export async function readWhole(url: string, signal: AbortSignal): Promise<{ full: string[]; cites: Cite[] }> {
+  const d = await openDecision(url, signal);
+  return { full: d.paras, cites: findCites(d.paras, d.notes, d.links, d.meta.number) };
+}
+
+const MAX_OPINIONS = 700_000; // characters
+
+/** Opens the pages with the separate opinions, one after another, and numbers their paragraphs on from the decision's. */
+async function openOpinions(d: Decision, signal: AbortSignal): Promise<{ opinions: Opinion[]; paras: string[] }> {
+  const opinions: Opinion[] = [];
+  const paras: string[] = [];
+  for (const url of [...new Set(d.opinions.map((o) => o.url))].slice(0, 5)) {
+    const here = d.opinions.filter((o) => o.url === url);
+    const texts = readOpinions(await openPage(url, signal), here.map((o) => o.hash));
+    texts.forEach((text, i) => {
+      if (!text.length || [...paras, ...text].join("").length > MAX_OPINIONS) return;
+      const from = d.paras.length + paras.length + 1;
+      paras.push(...text);
+      opinions.push({ name: here[i].name, url, from, to: from + text.length - 1 });
+    });
+  }
+  return { opinions, paras };
+}
+
+export interface Order {
+  url: string;
+  direction: Direction;
+  length?: Length;
+  extras?: ExtraKey[];
+  marks?: (Mark | null)[];
+  /** The G.R. number the page must have, when the link was worked out from a citation. */
+  expect?: string;
+  key?: string;
+}
+
+export async function makeDigest(input: Order, send: (e: DigestEvent) => void, signal: AbortSignal): Promise<void> {
   try {
     send({ type: "step", step: "open", done: false });
-    const d = readDecision(await openPage(input.url, signal), input.url);
-    if (!d) throw new Problem("link", "Not a court decision");
+    const d = await openDecision(input.url, signal).catch((e) => {
+      throw input.expect && e instanceof Problem && e.kind === "link" ? new Problem("number", e.message) : e;
+    });
+    if (input.expect && !new RegExp(`\\b${input.expect}\\b`).test(d.meta.number)) throw new Problem("number", "The page has another number");
     send({ type: "meta", meta: d.meta });
     send({ type: "step", step: "open", done: true, note: `Found ${d.meta.number}` });
 
@@ -79,35 +120,79 @@ export async function makeDigest(
     }
     send({ type: "step", step: "sort", done: true, note: input.marks ? "Sorted by you" : "All three sections found" });
 
-    const parts: Parts = { issue: [], ruling: [], reasons: [], facts: [], history: [] };
+    const parts: Parts = { issue: [], ruling: [], doctrine: [], reasons: [], petitioner: [], respondent: [], facts: [], history: [], opinions: [] };
+    const options = { length: input.length, key: input.key };
+    const keep = (got: Record<string, Line[]>, into: Record<string, keyof Parts>) => {
+      const made: Partial<Parts> = {};
+      for (const [from, to] of Object.entries(into)) parts[to] = made[to] = (got[from] ?? []).map((l, i): Line => ({ ...l, id: `${to}-${i}` }));
+      send({ type: "part", parts: made });
+      return Object.values(made).flat().length;
+    };
     const run = async (task: "facts" | "issue" | "ruling", into: Record<string, keyof Parts>, must: string) => {
       send({ type: "step", step: task, done: false });
-      const got = await ask(task, d.paras, pick(marks, READS[input.direction][task]), signal);
+      const got = await ask(task, d.paras, pick(marks, READS[input.direction][task]), signal, options);
       if (!got[must]?.length) throw new Problem("half", `No ${must} came back`);
-      const made: Partial<Parts> = {};
-      let n = 0;
-      for (const [from, to] of Object.entries(into)) {
-        parts[to] = made[to] = (got[from] ?? []).map((l, i): Line => ({ ...l, id: `${to}-${i}` }));
-        n += made[to]!.length;
-      }
-      send({ type: "part", parts: made });
-      send({ type: "step", step: task, done: true, note: plural(n) });
+      send({ type: "step", step: task, done: true, note: plural(keep(got, into)) });
     };
     await run("facts", { facts: "facts", history: "history" }, "facts");
     await run("issue", { issues: "issue" }, "issues");
     await run("ruling", { outcome: "ruling", reasons: "reasons" }, "outcome");
 
+    // From here on there is a whole digest. If a part the reader asked for on top of it fails, the digest says so and is still kept.
+    const wants = (k: ExtraKey) => !!input.extras?.includes(k);
+    const missing: Digest["missing"] = {};
+    let full = d.paras;
+    let opinions: Opinion[] = [];
+    const extra = async (step: "doctrine" | "arguments" | "opinions", keys: ExtraKey[], work: () => Promise<Record<string, Line[]> | null>) => {
+      if (!keys.some(wants)) return;
+      send({ type: "step", step, done: false });
+      try {
+        const got = await work();
+        const n = got ? keep(got, Object.fromEntries(keys.filter(wants).map((k) => [k, k]))) : 0;
+        for (const k of keys) if (wants(k) && !parts[k].length) missing[k] = "absent";
+        send({ type: "step", step, done: true, note: n ? plural(n) : step === "opinions" ? "Lawphil lists none with this decision" : "The decision does not state any" });
+      } catch (e) {
+        if (signal.aborted) throw e;
+        console.error("[digest]", step, e instanceof Error ? e.message : e);
+        for (const k of keys) if (wants(k)) missing[k] = "failed";
+        send({ type: "step", step, done: true, note: "This part could not be written" });
+      }
+    };
+    const everything = pick(marks, ["facts", "issue", "ruling"]).sort((a, b) => a - b);
+    await extra("doctrine", ["doctrine"], () => ask("doctrine", d.paras, pick(marks, ["issue", "ruling"]), signal, options));
+    await extra("arguments", ["petitioner", "respondent"], () => ask("arguments", d.paras, everything, signal, options));
+    await extra("opinions", ["opinions"], async () => {
+      if (!d.opinions.length) return null;
+      const found = await openOpinions(d, signal);
+      if (!found.paras.length) throw new Problem("half", "The opinions could not be read");
+      opinions = found.opinions;
+      full = [...d.paras, ...found.paras];
+      const heads = Object.fromEntries(opinions.map((o) => [o.from, o.name.toUpperCase()]));
+      const got = await ask("opinions", full, found.paras.map((_, i) => d.paras.length + i + 1), signal, { ...options, heads });
+      // A line about an opinion must come from an opinion, not from the decision.
+      got.opinions = got.opinions.map((l) => {
+        const sources = l.sources.filter((n) => n > d.paras.length);
+        return sources.length ? { ...l, sources } : { ...l, sources: [], how: "none" };
+      });
+      return got;
+    });
+
     const paras: Record<number, string> = {};
-    for (const n of new Set(Object.values(parts).flat().flatMap((l) => l.sources))) paras[n] = d.paras[n - 1];
+    for (const n of new Set(Object.values(parts).flat().flatMap((l) => l.sources))) paras[n] = full[n - 1];
     const digest: Digest = {
-      id: `${d.meta.number}-${input.direction}`.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      id: `${d.meta.number}-${input.direction}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 140),
       url: input.url,
       direction: input.direction,
+      length: input.length ?? "full",
       madeAt: new Date().toISOString(),
       meta: d.meta,
       parts,
       paras,
+      full,
+      cites: findCites(d.paras, d.notes, d.links, d.meta.number),
     };
+    if (opinions.length) digest.opinions = opinions;
+    if (Object.keys(missing).length) digest.missing = missing;
     send({ type: "done", digest });
   } catch (e) {
     if (signal.aborted) return;

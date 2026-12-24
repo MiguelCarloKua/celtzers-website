@@ -1,4 +1,5 @@
 import * as cheerio from "cheerio";
+import { lawphilUrl } from "./link.ts";
 import type { CaseMeta, Mark } from "./types.ts";
 
 export interface Decision {
@@ -9,6 +10,12 @@ export interface Decision {
   marks: (Mark | null)[];
   /** True when the decision itself has headings for the facts, the issue and the ruling. */
   sorted: boolean;
+  /** The footnotes, which name most of the cases a decision relies on. */
+  notes: string[];
+  /** Links to other Lawphil pages that are in the text itself. */
+  links: { text: string; url: string }[];
+  /** Separate opinions that Lawphil lists above the decision. */
+  opinions: { name: string; url: string; hash: string }[];
 }
 
 // Lawphil hides a mark such as "1wphi1" inside its text.
@@ -26,8 +33,16 @@ export function decodePage(bytes: Uint8Array): string {
 
 const BLOCKS = "p, center, blockquote, h1, h2, h3, h4, h5, li, pre, td, div";
 
-export function readParagraphs(html: string): string[] {
+const isNotes = (p: string) => /^footnotes?\s*:?$/i.test(p);
+const BREAK = "\u2021"; // Stands where a part of the page starts.
+
+/** Every paragraph on the page, footnotes included. `parts` are the names of places where a new text starts. */
+function readAll(html: string, parts: string[] = []): string[] {
   const $ = cheerio.load(html);
+  $("[name], [id]").each((_, el) => {
+    const name = parts.find((n) => n && (n === $(el).attr("name") || n === $(el).attr("id")));
+    if (name) $(el).before(`<p>${BREAK}${parts.indexOf(name)}</p>`);
+  });
   // Footnote numbers, and the list of separate opinions above some decisions.
   $("script, style, sup, noscript, #so, a.nt").remove();
   $('a[href^="#"]').each((_, a) => {
@@ -58,9 +73,59 @@ export function readParagraphs(html: string): string[] {
     flush();
   };
   walk(root);
+  return out.filter(meaningful);
+}
+const upToNotes = (all: string[]) => (all.some(isNotes) ? all.slice(0, all.findIndex(isNotes)) : all);
+export const readParagraphs = (html: string) => upToNotes(readAll(html));
 
-  const notes = out.findIndex((p) => /^footnotes?\s*:?$/i.test(p));
-  return (notes === -1 ? out : out.slice(0, notes)).filter(meaningful);
+/** The paragraphs of each separate opinion on one page. `hashes` says where each one starts; "" is the top of the page. */
+export function readOpinions(html: string, hashes: string[]): string[][] {
+  const all = readAll(html, hashes);
+  return hashes.map((hash, i) => {
+    const from = hash ? all.indexOf(`${BREAK}${i}`) : 0;
+    if (from === -1) return [];
+    const rest = all.slice(from + (hash ? 1 : 0));
+    const end = rest.findIndex((p) => p.startsWith(BREAK));
+    const text = upToNotes(end === -1 ? rest : rest.slice(0, end));
+    // The case's names come first, then a heading such as DISSENTING OPINION, then the author.
+    const head = text.findIndex((p) => /\bO\s*P\s*I\s*N\s*I\s*O\s*N\b/i.test(p) && p.length < 60);
+    const body = text.slice(head + 1);
+    if (/^[^a-z]{2,60}?,?\s*(?:C|S?A)?\.?\s?J\.?\s*[:.,]*$/.test(body[0] ?? "")) body.shift();
+    if (/^.{2,60}Justice\.?$/.test(body.at(-1) ?? "")) body.pop();
+    return body;
+  });
+}
+
+function readLinks(html: string, url: string): Pick<Decision, "links" | "opinions"> {
+  const $ = cheerio.load(html);
+  const to = (href: string | undefined) => {
+    try {
+      const u = new URL(href ?? "", url);
+      return { url: lawphilUrl(u.href), hash: decodeURIComponent(u.hash.slice(1)) };
+    } catch {
+      return { url: null, hash: "" };
+    }
+  };
+  const here = lawphilUrl(url);
+  const opinions = $("div#so")
+    .first()
+    .html()
+    ?.split(/<br\s*\/?>/i)
+    .flatMap((row) => {
+      const piece = cheerio.load(row, null, false);
+      const at = to(piece("a[href]").first().attr("href"));
+      const name = tidy(piece.root().text()).replace(/^[^\p{L}]+/u, "").replace(/,?\s*\[J\]\.?$/i, "").slice(0, 120);
+      return at.url && at.url !== here && /opinion/i.test(name) ? [{ name, url: at.url, hash: at.hash }] : [];
+    });
+  $("#so").remove();
+  const links = $("a[href]")
+    .toArray()
+    .flatMap((a) => {
+      const at = to($(a).attr("href")).url;
+      const text = tidy($(a).text());
+      return at && at !== here && text && /\/(judjuris|statutes|consti)/.test(at) ? [{ text, url: at }] : [];
+    });
+  return { links, opinions: (opinions ?? []).slice(0, 8) };
 }
 
 function meaningful(p: string) {
@@ -221,7 +286,8 @@ export function suggest(paras: string[], marks: (Mark | null)[]): (Mark | null)[
 
 /** Reads a Lawphil page. Returns null when the page is not a court decision. */
 export function readDecision(html: string, url: string): Decision | null {
-  const all = readParagraphs(html);
+  const whole = readAll(html);
+  const all = upToNotes(whole);
   const open = all.findIndex((p) => OPENING.test(p) && p.length < 40);
   const versus = all.findIndex((p) => /\bvs?\.|\bversus\b/i.test(p));
   if (open === -1 && versus === -1) return null;
@@ -241,5 +307,5 @@ export function readDecision(html: string, url: string): Decision | null {
   if (last > 0) paras = paras.slice(0, last + 1);
   if (paras.join(" ").length < 600) return null;
 
-  return { meta, paras, ...markSections(paras) };
+  return { meta, paras, notes: whole.slice(all.length + 1), ...readLinks(html, url), ...markSections(paras) };
 }
