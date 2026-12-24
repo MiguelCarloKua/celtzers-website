@@ -9,6 +9,7 @@ const csp = [
   "img-src 'self' data: blob:",
   "font-src 'self'",
   `connect-src 'self'${dev ? " ws:" : ""}`,
+  "worker-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -20,6 +21,8 @@ const nextConfig: NextConfig = {
   // The old address of the tool.
   redirects: async () => [{ source: "/generator", destination: "/", permanent: false }],
   headers: async () => [
+    // The browser has to ask for these every time, so a new version of the site is picked up at once.
+    { source: "/:file(sw.js|look.js)", headers: [{ key: "Cache-Control", value: "no-cache" }] },
     {
       source: "/(.*)",
       headers: [
