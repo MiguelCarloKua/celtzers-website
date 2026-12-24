@@ -18,7 +18,7 @@ export const CAST = {
 
 /** An arm or a leg: one thick round line. */
 export const Limb = ({ d, color, w = 24 }: { d: string; color: string; w?: number }) => (
-  <path d={d} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
+  <path d={d} fill="none" style={{ stroke: color }} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
 );
 
 /** `look` moves the face left or right, `down` makes them look down. */
@@ -68,7 +68,7 @@ export function Head({ x, y, who, look = 0, down = 0, tilt = 0, mouth = "smile",
 export const Hand = ({ x, y, skin, r = 11 }: { x: number; y: number; skin: string; r?: number }) => <circle cx={x} cy={y} r={r} fill={skin} />;
 
 export const Shoe = ({ x, y, flip = false, color = "#1a1030" }: { x: number; y: number; flip?: boolean; color?: string }) => (
-  <path transform={`translate(${x} ${y}) scale(${flip ? -1 : 1} 1)`} d="M-13 0V-13H9C12 -6 24 -7 26 0Z" fill={color} />
+  <path transform={`translate(${x} ${y}) scale(${flip ? -1 : 1} 1)`} d="M-13 0V-13H9C12 -6 24 -7 26 0Z" style={{ fill: color }} />
 );
 
 /** The three lines a digest starts with. `shown` is how many are filled in. */
